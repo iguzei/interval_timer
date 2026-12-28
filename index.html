@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Interval timer</title>
+<meta name="claude:search" content="A workout interval timer. Set the work time, rest time and number of reps, then press Start for a 5-second get-ready countdown followed by timed reps and rests. Large bold countdown digits fill a colored panel that changes color by phase, with a rep counter like 3/10 and different chimes for end of work and end of rest. Also known as a HIIT timer, Tabata timer or rep timer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#141414,#f2f2f2);--soft:light-dark(#f1f1ef,#1e1e1e);--line:light-dark(#d9d9d6,#333);--idle:#5e2750;--ready:#ffc400;--work:#ff4d2e;--rest:#1f7aff;--done:#5e2750}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,.big,.num{font-family:"Barlow Condensed","Arial Narrow",sans-serif}
+button,input{font:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid var(--rest);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{max-width:1000px;margin:0 auto;padding:20px 16px 8px;display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:40px;line-height:1.05;font-weight:700}
+header p{margin:0;font-size:14px;opacity:.7}
+</style>
+<header><h1>Interval timer</h1><p>Work, rest, repeat.</p></header>
+
+<style>
+#panel{background:var(--idle);color:#fff;transition:background .3s}
+#panel[data-p=ready]{background:var(--ready);color:#141414}
+#panel[data-p=work]{background:var(--work)}
+#panel[data-p=rest]{background:var(--rest)}
+#panel[data-p=done]{background:var(--done)}
+.wrap{max-width:1000px;margin:0 auto;padding:20px 16px 24px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+#phase{font-size:20px;font-weight:600}
+#repbox{font-family:"Barlow Condensed",sans-serif;font-size:clamp(64px,13vw,120px);font-weight:700;line-height:1}
+#repbox small{font-family:Inter,sans-serif;font-size:18px;font-weight:500;opacity:.8;margin-right:8px}
+.big{font-size:clamp(110px,28vw,240px);font-weight:700;line-height:1;text-align:center;margin:12px 0 8px;font-variant-numeric:tabular-nums}
+.bar{height:10px;background:rgba(255,255,255,.25);border-radius:5px;overflow:hidden}
+#panel[data-p=ready] .bar{background:rgba(0,0,0,.15)}
+#fill{height:100%;width:0;background:currentColor;opacity:.85}
+.cards{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:18px}
+.card{border:2px solid rgba(255,255,255,.3);border-radius:12px;padding:10px 14px;opacity:.6}
+#panel[data-p=ready] .card{border-color:rgba(0,0,0,.2)}
+.card.on{opacity:1;border-color:currentColor}
+.card span{display:block;font-size:14px;font-weight:600}
+.card .num{font-size:44px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.card .num small{font-family:Inter,sans-serif;font-size:16px;font-weight:600;margin:0 6px 0 3px}
+</style>
+<section id="panel" data-p="idle" aria-live="polite">
+ <div class="wrap">
+  <div class="top"><div id="phase">Ready when you are</div><div id="repbox"><small>Rep</small><span id="rep">0/10</span></div></div>
+  <div class="big" id="clock">0:30</div>
+  <div class="bar"><div id="fill"></div></div>
+  <div class="cards">
+   <div class="card" id="cWork"><span>Rep time left</span><div class="num" id="tWork">0:30</div></div>
+   <div class="card" id="cRest"><span>Rest time left</span><div class="num" id="tRest">0:15</div></div>
+  </div>
+ </div>
+</section>
+
+<style>
+.ctl{max-width:1000px;margin:0 auto;padding:16px;display:flex;gap:10px;flex-wrap:wrap}
+.ctl button{min-height:52px;padding:0 26px;border-radius:10px;border:2px solid var(--ink);background:transparent;color:var(--ink);font-weight:600;cursor:pointer}
+#go{background:var(--work);border-color:var(--work);color:#fff;flex:1 1 180px;font-size:18px}
+.ctl button:disabled{opacity:.4;cursor:default}
+</style>
+<div class="ctl">
+ <button id="go">Start</button>
+ <button id="reset">Reset</button>
+ <button id="mute" aria-pressed="false">Sound on</button>
+</div>
+
+<style>
+.set{max-width:1000px;margin:0 auto;padding:8px 16px 40px}
+.set h2{font-size:20px;margin:8px 0 12px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+label{display:block;background:var(--soft);border-radius:12px;padding:12px 14px;font-size:14px;font-weight:600}
+label input{display:block;width:100%;margin-top:6px;min-height:48px;font-size:22px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+label em{font-style:normal;font-weight:400;opacity:.7}
+.pre{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center;font-size:14px}
+.pre button{min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer}
+.note{font-size:14px;opacity:.75;margin-top:14px}
+#presets{display:flex;gap:8px;flex-wrap:wrap}
+.cp{display:inline-flex}.cp button:first-child{border-radius:22px 0 0 22px;border-right:0}
+.pre .x{border-radius:0 22px 22px 0;padding:0 12px;font-size:18px;line-height:1}
+.pre .add{background:var(--idle);border-color:var(--idle);color:#fff;font-weight:600}
+.pre button:disabled{opacity:.4;cursor:default}
+#pmsg{font-weight:600}
+</style>
+<section class="set">
+ <h2>Settings</h2>
+ <div class="fields">
+  <label for="work">Rep duration <em>(seconds)</em><input id="work" type="number" min="1" max="3600" value="30" inputmode="numeric"></label>
+  <label for="rest">Rest between reps <em>(seconds)</em><input id="rest" type="number" min="0" max="3600" value="15" inputmode="numeric"></label>
+  <label for="reps">Number of reps<input id="reps" type="number" min="1" max="200" value="10" inputmode="numeric"></label>
+ </div>
+ <div class="pre"><span>Presets:</span><span id="presets"></span></div>
+ <div class="pre"><button id="savep" class="add">+ Save current settings as preset</button><span id="pmsg" role="status"></span></div>
+ <p class="note">Sounds: a tick each second of the 5-second get-ready, a double beep when a rep ends, a tick on each of the last 3 seconds of rest (if the rest is longer than 3 seconds), a rising chime when rest ends (go!), and a short fanfare plus a spoken pep talk when you finish. Press Space to start or pause.</p>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const builtin=[["15s / 2s × 20",15,2,20],["60s / 60s × 3",60,60,3]];
+let custom=null;try{custom=JSON.parse(localStorage.getItem('ivtList'))}catch(e){}
+if(!Array.isArray(custom)){let old=[];try{old=JSON.parse(localStorage.getItem('ivtPresets'))||[]}catch(e){}custom=builtin.concat(old)}
+const all=()=>custom;
+function storeP(){try{localStorage.setItem('ivtList',JSON.stringify(custom))}catch(e){}}
+const pname=p=>`${+p[1]}s / ${+p[2]}s × ${+p[3]}`;
+function drawPresets(){
+ $('presets').innerHTML=custom.length?custom.map((p,i)=>`<span class="cp"><button data-i="${i}">${pname(p)}</button><button class="x" data-del="${i}" aria-label="Delete preset ${pname(p)}" title="Delete">×</button></span>`).join(''):'<span>None yet</span>';
+}
+drawPresets();
+let msgT;function msg(t){$('pmsg').textContent=t;clearTimeout(msgT);msgT=setTimeout(()=>$('pmsg').textContent='',2500)}
+
+const S={phase:'idle',rep:0,end:0,dur:0,left:0,running:false,lastSec:null};
+let ac=null,muted=false;
+
+function cfg(){
+ const n=(id,min,def)=>{const v=Math.round(Number($(id).value));return Number.isFinite(v)&&v>=min?v:def};
+ return{work:n('work',1,30),rest:n('rest',0,15),reps:n('reps',1,10)};
+}
+function save(){try{localStorage.setItem('ivt',JSON.stringify(cfg()))}catch(e){}}
+function load(){try{const c=JSON.parse(localStorage.getItem('ivt'));if(c){$('work').value=c.work;$('rest').value=c.rest;$('reps').value=c.reps}}catch(e){}}
+function fmtU(s){s=Math.max(0,Math.ceil(s));const m=Math.floor(s/60),r=s%60;
+ if(!m)return r+'<small>sec</small>';
+ return m+'<small>min</small>'+(r?r+'<small>sec</small>':'');}
+function fmt(s){s=Math.max(0,Math.ceil(s));const m=Math.floor(s/60);return m+':'+String(s%60).padStart(2,'0')}
+
+/* sounds */
+function tone(f,t,d,type,vol){
+ const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+t;
+ o.type=type||'sine';o.frequency.value=f;
+ g.gain.setValueAtTime(0.0001,s);g.gain.exponentialRampToValueAtTime(vol||.4,s+.01);
+ g.gain.exponentialRampToValueAtTime(0.0001,s+d);
+ o.connect(g).connect(ac.destination);o.start(s);o.stop(s+d+.05);
+}
+const sounds={
+ tick:()=>tone(660,0,.12,'sine',.3),
+ workEnd:()=>{tone(1000,0,.16,'square',.18);tone(1000,.24,.16,'square',.18);tone(1000,.48,.3,'square',.18)},
+ go:()=>{[523,659,784,1047].forEach((f,i)=>tone(f,i*.11,.9,'triangle',.35))},
+ finish:()=>{[784,988,1175,1568].forEach((f,i)=>tone(f,i*.15,.5,'triangle',.35));tone(1568,.6,1.4,'sine',.3)}
+};
+function play(k){if(muted||!ac)return;try{sounds[k]()}catch(e){}}
+
+/* end-of-workout voice */
+const lines=[
+ "Workout complete! Your muscles have filed a formal complaint, but I've dismissed it.",
+ "You did it! Your couch called. It's proud of you, but a little jealous.",
+ "Done! You're officially stronger than you were when you started. Science says so. Probably.",
+ "Workout finished! Somewhere, a donut just trembled.",
+ "Great job! You've earned a snack. A small one. Okay, a medium one.",
+ "All done! Your future self just sent you a thank-you note.",
+ "That's a wrap! You were magnificent. Sweaty, but magnificent.",
+ "Finished! If anyone asks, yes, you are a legend now."
+];
+function cheer(){
+ if(muted||!('speechSynthesis' in window))return;
+ try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(S.cheer);u.rate=.95;u.pitch=1.05;speechSynthesis.speak(u)}catch(e){}
+}
+
+/* flow */
+function begin(p,sec){S.phase=p;S.dur=sec;S.end=performance.now()+sec*1000;S.lastSec=null}
+function advance(){
+ const c=cfg();
+ if(S.phase==='ready'){play('go');S.rep=1;begin('work',c.work)}
+ else if(S.phase==='work'){
+  if(S.rep>=c.reps){play('finish');S.cheer=lines[Math.floor(Math.random()*lines.length)];setTimeout(cheer,1800);S.phase='done';S.running=false;S.left=0;releaseWake();return}
+  play('workEnd');
+  if(c.rest>0)begin('rest',c.rest);else{S.rep++;begin('work',c.work)}
+ }
+ else if(S.phase==='rest'){play('go');S.rep++;begin('work',c.work)}
+}
+function loop(){
+ if(S.running){
+  S.left=(S.end-performance.now())/1000;
+  if(S.phase==='ready'){const s=Math.ceil(S.left);if(s!==S.lastSec&&s>0){S.lastSec=s;play('tick')}}
+  /* preparation ticks: last 3 seconds of a rest, only if the rest is longer than 3s */
+  if(S.phase==='rest'&&S.dur>3){const s=Math.ceil(S.left);if(s!==S.lastSec&&s>0&&s<=3){S.lastSec=s;play('tick')}}
+  if(S.left<=0)advance();
+ }
+ render();requestAnimationFrame(loop);
+}
+const labels={idle:'Ready when you are',ready:'Get ready…',work:'Work!',rest:'Rest',done:'Done — nice work!'};
+function render(){
+ const c=cfg(),p=S.phase,P=$('panel');
+ P.dataset.p=p;
+ $('phase').textContent=(p==='done'&&S.cheer?S.cheer:labels[p])+((p!=='idle'&&p!=='done'&&!S.running)?' (paused)':'');
+ $('rep').textContent=(p==='idle'||p==='ready'?0:S.rep)+'/'+c.reps;
+ const left=p==='idle'?(c.work):p==='done'?0:S.left;
+ $('clock').textContent=p==='ready'?String(Math.max(1,Math.ceil(S.left))):fmt(left);
+ $('tWork').innerHTML=fmtU(p==='work'?S.left:p==='done'?0:c.work);
+ $('tRest').innerHTML=fmtU(p==='rest'?S.left:(p==='done'||c.rest===0)?0:c.rest);
+ $('cWork').classList.toggle('on',p==='work');$('cRest').classList.toggle('on',p==='rest');
+ $('fill').style.width=(p==='idle'?0:p==='done'?100:Math.min(100,(1-S.left/S.dur)*100))+'%';
+ $('go').textContent=S.running?'Pause':(p==='idle'||p==='done')?'Start':'Resume';
+ for(const id of['work','rest','reps'])$(id).disabled=p!=='idle'&&p!=='done';
+ $('presets').querySelectorAll('button').forEach(b=>b.disabled=p!=='idle'&&p!=='done');
+ $('savep').disabled=p!=='idle'&&p!=='done';
+}
+
+let wake=null;
+async function holdWake(){try{wake=await navigator.wakeLock.request('screen')}catch(e){}}
+function releaseWake(){try{wake&&wake.release()}catch(e){}wake=null}
+
+function toggle(){
+ try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+ try{if(S.phase==='idle'||S.phase==='done'){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(''))}}catch(e){}
+ if(S.phase==='idle'||S.phase==='done'){save();S.cheer='';S.rep=0;begin('ready',5);S.left=5;S.running=true;holdWake()}
+ else if(S.running){S.running=false;S.left=(S.end-performance.now())/1000;releaseWake()}
+ else{S.end=performance.now()+S.left*1000;S.running=true;holdWake()}
+}
+function reset(){try{speechSynthesis.cancel()}catch(e){}S.cheer='';S.phase='idle';S.running=false;S.rep=0;releaseWake()}
+
+$('go').addEventListener('click',toggle);
+$('reset').addEventListener('click',reset);
+$('mute').addEventListener('click',e=>{muted=!muted;e.currentTarget.textContent=muted?'Sound off':'Sound on';e.currentTarget.setAttribute('aria-pressed',muted)});
+$('savep').addEventListener('click',()=>{
+ const c=cfg();
+ if(all().some(p=>p[1]===c.work&&p[2]===c.rest&&p[3]===c.reps)){msg('That preset already exists');return}
+ custom.push([`${c.work}s / ${c.rest}s × ${c.reps}`,c.work,c.rest,c.reps]);storeP();drawPresets();msg('Preset saved');
+});
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.del!=null){custom.splice(+b.dataset.del,1);storeP();drawPresets();msg('Preset deleted');return}
+ const p=all()[b.dataset.i];$('work').value=p[1];$('rest').value=p[2];$('reps').value=p[3];save()});
+for(const id of['work','rest','reps'])$(id).addEventListener('change',save);
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='INPUT'&&e.target.tagName!=='BUTTON'){e.preventDefault();toggle()}});
+
+load();render();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
